@@ -1,10 +1,37 @@
-target/
-pasteleria-h2.mv.db
-pasteleria-h2.trace.db
 
+# Maven - archivos generados
+target/
+
+# Base de datos local H2
+*.mv.db
+*.trace.db
+
+# Seguridad - claves privadas y almacenes
 .keys/
+**/private.der
+**/private.pem
+**/*-private.pem
+*.key
+*.p12
+*.pfx
+*.jks
+
+# Variables de entorno y secretos locales
 .env
+.env.*
+!.env.example
+
+# Logs
 *.log
+logs/
 
 # IntelliJ IDEA
 .idea/
+*.iml
+
+# Visual Studio Code
+.vscode/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
