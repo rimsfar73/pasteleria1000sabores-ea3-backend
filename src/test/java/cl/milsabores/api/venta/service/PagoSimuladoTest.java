@@ -1,4 +1,4 @@
-package cl.milsabores.api.venta_service;
+package cl.milsabores.api.venta.service;
 
 import cl.milsabores.api.venta.service.PagoSimulado;
 import cl.milsabores.api.common.exception.ApiException;
