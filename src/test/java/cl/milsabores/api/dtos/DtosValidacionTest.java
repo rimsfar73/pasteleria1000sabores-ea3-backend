@@ -1,7 +1,6 @@
 
-package cl.milsabores.api;
+package cl.milsabores.api.dtos;
 
-import cl.milsabores.api.dtos.Dtos;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
