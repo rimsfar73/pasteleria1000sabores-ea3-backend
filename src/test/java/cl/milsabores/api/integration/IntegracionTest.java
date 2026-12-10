@@ -1,4 +1,4 @@
-package cl.milsabores.api;
+package cl.milsabores.api.integration;
 
 import cl.milsabores.api.catalogo.repository.ProductoRepository;
 import cl.milsabores.api.usuario.repository.UsuarioRepository;
