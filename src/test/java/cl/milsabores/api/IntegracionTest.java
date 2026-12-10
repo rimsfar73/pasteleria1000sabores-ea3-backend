@@ -671,4 +671,54 @@ class IntegracionTest {
     assertEquals(2,productos.findById(c).orElseThrow().stock);
   }
 
+
+    @Test
+    void loginDevuelveValidacionesEnEspanol() throws Exception {
+        mvc.perform(
+                        post("/api/v1/auth/login")
+                                .with(csrf())
+                                .contentType("application/json")
+                                .content("""
+                    {
+                      "correo": "correo-invalido",
+                      "clave": ""
+                    }
+                    """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.mensaje")
+                        .value("Revisa los datos enviados."))
+                .andExpect(jsonPath("$.errores.correo")
+                        .value("Ingresa un correo electrónico válido."))
+                .andExpect(jsonPath("$.errores.clave")
+                        .value("La contraseña es obligatoria."));
+    }
+
+    @Test
+    void productoDevuelveValidacionesEnEspanol() throws Exception {
+        mvc.perform(
+                        post("/api/v1/productos")
+                                .with(csrf())
+                                .header("Authorization",
+                                        "Bearer " + token("admin@pasteleria.cl"))
+                                .contentType("application/json")
+                                .content("""
+                    {
+                      "codigo": "TEST-K05",
+                      "nombre": "Producto de prueba",
+                      "descripcion": "Validación ETF",
+                      "categoria": "Tortas Cuadradas",
+                      "precio": 0,
+                      "stock": -1,
+                      "disponible": true
+                    }
+                    """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.precio")
+                        .value("El precio debe ser igual o superior a $1."))
+                .andExpect(jsonPath("$.errores.stock")
+                        .value("El stock no puede ser negativo."));
+    }
+
+
 }
