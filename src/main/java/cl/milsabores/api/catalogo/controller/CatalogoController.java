@@ -33,25 +33,26 @@ public class CatalogoController {
     ubicaciones = u;
   }
 
+  @Operation(summary="Consultar disponibilidad de la API", description="Comprueba que la aplicación responde. No sustituye un diagnóstico integral de infraestructura.")
   @GetMapping("/health")
   public Map<String, String> health() {
     return Map.of("estado", "ok");
   }
 
-  @Operation(summary="Catálogo público de productos")
+  @Operation(summary="Catálogo público de productos", description="Lista productos no eliminados, ordenados por código.")
   @GetMapping("/productos")
   public List<Dtos.ProductoVista> lista() {
     return service.listar();
   }
 
-  @Operation(summary="Detalle público de producto")
+  @Operation(summary="Detalle público de producto", description="Consulta un producto por código. Devuelve 404 si no existe o fue eliminado.")
   @ApiResponses({@ApiResponse(responseCode="200"), @ApiResponse(responseCode="404")})
   @GetMapping("/productos/{codigo}")
   public Dtos.ProductoVista detalle(@PathVariable String codigo) {
     return Dtos.ProductoVista.de(service.buscar(codigo));
   }
 
-  @Operation(summary="Crear producto [ADMIN]", security={@SecurityRequirement(name="bearerAuth")})
+  @Operation(summary="Crear producto [ADMIN]", description="Registra un producto con categoría válida, precio, stock y atributos comerciales.", security={@SecurityRequirement(name="bearerAuth")})
   @ApiResponses({@ApiResponse(responseCode="201"), @ApiResponse(responseCode="400"), @ApiResponse(responseCode="401"), @ApiResponse(responseCode="403"), @ApiResponse(responseCode="409")})
   @PostMapping("/productos")
   @PreAuthorize("hasRole('admin')")
@@ -60,7 +61,7 @@ public class CatalogoController {
     return service.guardar(null, d);
   }
 
-  @Operation(summary="Editar producto e historizar cambios de precio [ADMIN]", security={@SecurityRequirement(name="bearerAuth")})
+  @Operation(summary="Editar producto e historizar cambios de precio [ADMIN]", description="Actualiza un producto sin modificar su código y registra los cambios de precio.", security={@SecurityRequirement(name="bearerAuth")})
   @PutMapping("/productos/{codigo}")
   @PreAuthorize("hasRole('admin')")
   public Dtos.ProductoVista editar(
@@ -68,7 +69,7 @@ public class CatalogoController {
     return service.guardar(codigo, d);
   }
 
-  @Operation(summary="Baja lógica de producto [ADMIN]", security={@SecurityRequirement(name="bearerAuth")})
+  @Operation(summary="Baja lógica de producto [ADMIN]", description="Marca el producto como eliminado y no disponible, conservando su historial.", security={@SecurityRequirement(name="bearerAuth")})
   @DeleteMapping("/productos/{codigo}")
   @PreAuthorize("hasRole('admin')")
   @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
@@ -76,11 +77,13 @@ public class CatalogoController {
     service.eliminar(codigo);
   }
 
+  @Operation(summary="Listar categorías", description="Devuelve las categorías del catálogo ordenadas por nombre.")
   @GetMapping("/categorias")
   public List<String> categorias() {
     return categorias.findAll().stream().map(c -> c.nombre).sorted().toList();
   }
 
+  @Operation(summary="Crear categoría [ADMIN]", description="Registra una categoría. Rechaza nombres duplicados.")
   @PostMapping("/categorias")
   @PreAuthorize("hasRole('admin')")
   @ResponseStatus(org.springframework.http.HttpStatus.CREATED)
@@ -91,6 +94,7 @@ public class CatalogoController {
     return categorias.save(c);
   }
 
+  @Operation(summary="Eliminar categoría [ADMIN]", description="Impide eliminar categorías asociadas a productos, incluidos los eliminados.")
   @DeleteMapping("/categorias/{nombre}")
   @PreAuthorize("hasRole('admin')")
   @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
@@ -100,6 +104,7 @@ public class CatalogoController {
     categorias.deleteById(nombre);
   }
 
+  @Operation(summary="Consultar regiones y comunas", description="Devuelve las regiones y comunas disponibles para registro y despacho.")
   @GetMapping("/ubicaciones")
   public Map<String, List<String>> ubicaciones() {
     return ubicaciones.regiones;

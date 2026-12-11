@@ -1,0 +1,1160 @@
+{
+  "info": {
+    "name": "Pasteleria 1000 Sabores - ETF",
+    "description": "Pruebas funcionales sobre pasteleria_etf_demo. Ejecutar en orden.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 - Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "pm.test(\"API operativa\", () => {",
+              "    pm.expect(pm.response.json().estado).to.eql(\"ok\");",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Usuarios sin JWT",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/usuarios"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "if (pm.response.code !== 401) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Categorias publicas",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/categorias"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "const categorias = pm.response.json();",
+              "  pm.test(\"Catalogo inicializado\", () => {",
+              "    pm.expect(categorias.length).to.be.above(0);",
+              "  });",
+              "  pm.variables.set(\"categoria\", categorias[0]);",
+              "  const sufijo = Date.now().toString();",
+              "  pm.variables.set(\"codigo\", \"ETF_\" + sufijo);",
+              "  pm.variables.set(\"correoPrueba\", \"etf\" + sufijo + \"@gmail.com\");",
+              "",
+              "  const numero = String(90000000 + Math.floor(Math.random() * 9999999));",
+              "  let suma = 0, factor = 2;",
+              "  for (let i = numero.length - 1; i >= 0; i--) {",
+              "    suma += Number(numero[i]) * factor;",
+              "    factor = factor === 7 ? 2 : factor + 1;",
+              "  }",
+              "  const resto = 11 - suma % 11;",
+              "  pm.variables.set(\"runPrueba\", numero + (",
+              "    resto === 11 ? \"0\" : resto === 10 ? \"K\" : String(resto)",
+              "  ));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - CSRF administrador",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/auth/csrf"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "const token = pm.response.json().token;",
+              "    pm.test(\"Token CSRF recibido\", () => {",
+              "      pm.expect(token).to.be.a(\"string\").and.not.empty;",
+              "    });",
+              "    pm.variables.set(\"csrfToken\", token);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Login administrador",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{csrfToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{{loginBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const clave = pm.environment.get(\"demoPassword\");",
+              "    if (!clave) throw new Error(\"Configura demoPassword\");",
+              "    pm.variables.set(\"loginBody\", JSON.stringify({",
+              "      correo: \"admin@pasteleria.cl\", clave",
+              "    }));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "const datos = pm.response.json();",
+              "    pm.test(\"JWT recibido\", () => {",
+              "      pm.expect(datos.accessToken.split(\".\")).to.have.lengthOf(3);",
+              "    });",
+              "    pm.test(\"Rol correcto\", () => {",
+              "      pm.expect(datos.usuario.rol).to.eql(\"admin\");",
+              "    });",
+              "    pm.test(\"Refresh cookie protegida\", () => {",
+              "      const cookie = pm.response.headers.get(\"Set-Cookie\") || \"\";",
+              "      pm.expect(cookie).to.include(\"HttpOnly\");",
+              "      pm.expect(cookie).to.include(\"SameSite=Strict\");",
+              "    });",
+              "    pm.variables.set(\"accessToken\", datos.accessToken);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Sesion administrador",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/auth/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "pm.test(\"Administrador autenticado\", () => {",
+              "    pm.expect(pm.response.json().rol).to.eql(\"admin\");",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 - Crear producto",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{csrfToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/productos",
+        "body": {
+          "mode": "raw",
+          "raw": "{{productoBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"productoBody\", JSON.stringify({",
+              "    codigo: pm.variables.get(\"codigo\"),",
+              "    nombre: \"Producto ETF\",",
+              "    descripcion: \"Producto temporal de pruebas\",",
+              "    categoria: pm.variables.get(\"categoria\"),",
+              "    precio: 15000,",
+              "    stock: 20,",
+              "    imagen: null,",
+              "    disponible: true,",
+              "    personalizable: false,",
+              "    sinAzucar: false,",
+              "    sinGluten: false,",
+              "    vegano: false",
+              "  }));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code !== 201) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "pm.test(\"Producto creado\", () => {",
+              "    pm.expect(pm.response.json().codigo)",
+              "      .to.eql(pm.variables.get(\"codigo\"));",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 - Leer producto",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/productos/{{codigo}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "pm.test(\"Precio persistido\", () => {",
+              "    pm.expect(Number(pm.response.json().precio)).to.eql(15000);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 - Actualizar producto",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{csrfToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/productos/{{codigo}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{{productoBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"productoBody\", JSON.stringify({",
+              "    codigo: pm.variables.get(\"codigo\"),",
+              "    nombre: \"Producto ETF\",",
+              "    descripcion: \"Producto temporal de pruebas\",",
+              "    categoria: pm.variables.get(\"categoria\"),",
+              "    precio: 18000,",
+              "    stock: 20,",
+              "    imagen: null,",
+              "    disponible: true,",
+              "    personalizable: false,",
+              "    sinAzucar: false,",
+              "    sinGluten: false,",
+              "    vegano: false",
+              "  }));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 - Verificar actualizacion",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/productos/{{codigo}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "pm.test(\"Nuevo precio persistido\", () => {",
+              "    pm.expect(Number(pm.response.json().precio)).to.eql(18000);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 - Eliminar producto",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{csrfToken}}"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/productos/{{codigo}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "if (pm.response.code !== 204) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 - Producto eliminado",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/productos/{{codigo}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "if (pm.response.code !== 404) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 - Crear usuario",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{csrfToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/usuarios",
+        "body": {
+          "mode": "raw",
+          "raw": "{{usuarioBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"usuarioBody\", JSON.stringify({",
+              "    run: pm.variables.get(\"runPrueba\"),",
+              "    nombre: \"Usuario ETF\",",
+              "    apellidos: \"Prueba ETF\",",
+              "    correo: pm.variables.get(\"correoPrueba\"),",
+              "    clave: \"T\" + String(Date.now()).slice(-8),",
+              "    confirmacion: null,",
+              "    direccion: \"Direccion de prueba 123\",",
+              "    region: \"Metropolitana de Santiago\",",
+              "    comuna: \"Melipilla\",",
+              "    rol: \"cliente\"",
+              "  }));",
+              "  const datos = JSON.parse(pm.variables.get(\"usuarioBody\"));",
+              "  datos.confirmacion = datos.clave;",
+              "  pm.variables.set(\"usuarioBody\", JSON.stringify(datos));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code !== 201) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "const datos = pm.response.json();",
+              "  pm.variables.set(\"usuarioId\", datos.id);",
+              "  pm.test(\"Usuario creado sin exponer hash\", () => {",
+              "    pm.expect(datos.id).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(datos).not.to.have.property(\"claveHash\");",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 - Leer usuario",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/usuarios/{{usuarioId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "pm.test(\"Usuario persistido\", () => {",
+              "    pm.expect(pm.response.json().correo)",
+              "      .to.eql(pm.variables.get(\"correoPrueba\"));",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 - Actualizar usuario",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{csrfToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/usuarios/{{usuarioId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{{usuarioBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"usuarioBody\", JSON.stringify({",
+              "    run: pm.variables.get(\"runPrueba\"),",
+              "    nombre: \"Usuario ETF Editado\",",
+              "    apellidos: \"Prueba ETF\",",
+              "    correo: pm.variables.get(\"correoPrueba\"),",
+              "    clave: null,",
+              "    confirmacion: null,",
+              "    direccion: \"Direccion de prueba 123\",",
+              "    region: \"Metropolitana de Santiago\",",
+              "    comuna: \"Melipilla\",",
+              "    rol: \"cliente\"",
+              "  }));",
+              "  const datos = JSON.parse(pm.variables.get(\"usuarioBody\"));",
+              "  datos.confirmacion = datos.clave;",
+              "  pm.variables.set(\"usuarioBody\", JSON.stringify(datos));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16 - Verificar usuario actualizado",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/usuarios/{{usuarioId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "pm.test(\"Nombre actualizado\", () => {",
+              "    pm.expect(pm.response.json().nombre)",
+              "      .to.eql(\"Usuario ETF Editado\");",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17 - Desactivar usuario",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{csrfToken}}"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/usuarios/{{usuarioId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "if (pm.response.code !== 204) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18 - Usuario desactivado",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/usuarios/{{usuarioId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "if (pm.response.code !== 404) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18b - CSRF antes de logout administrador",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/auth/csrf"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "const token = pm.response.json().token;",
+              "    pm.test(\"Token CSRF recibido\", () => {",
+              "      pm.expect(token).to.be.a(\"string\").and.not.empty;",
+              "    });",
+              "    pm.variables.set(\"csrfToken\", token);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19 - Logout administrador",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{csrfToken}}"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/auth/logout"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "if (pm.response.code !== 204) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "20 - JWT revocado",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/auth/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "if (pm.response.code !== 401) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "21 - CSRF cliente",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/auth/csrf"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "const token = pm.response.json().token;",
+              "    pm.test(\"Token CSRF recibido\", () => {",
+              "      pm.expect(token).to.be.a(\"string\").and.not.empty;",
+              "    });",
+              "    pm.variables.set(\"csrfToken\", token);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "22 - Login cliente",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{csrfToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{{loginBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const clave = pm.environment.get(\"demoPassword\");",
+              "    if (!clave) throw new Error(\"Configura demoPassword\");",
+              "    pm.variables.set(\"loginBody\", JSON.stringify({",
+              "      correo: \"cliente@gmail.com\", clave",
+              "    }));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "const datos = pm.response.json();",
+              "    pm.test(\"JWT recibido\", () => {",
+              "      pm.expect(datos.accessToken.split(\".\")).to.have.lengthOf(3);",
+              "    });",
+              "    pm.test(\"Rol correcto\", () => {",
+              "      pm.expect(datos.usuario.rol).to.eql(\"cliente\");",
+              "    });",
+              "    pm.test(\"Refresh cookie protegida\", () => {",
+              "      const cookie = pm.response.headers.get(\"Set-Cookie\") || \"\";",
+              "      pm.expect(cookie).to.include(\"HttpOnly\");",
+              "      pm.expect(cookie).to.include(\"SameSite=Strict\");",
+              "    });",
+              "    pm.variables.set(\"accessToken\", datos.accessToken);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "23 - Cliente sin permisos administrativos",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/usuarios"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "if (pm.response.code !== 403) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "24 - Cliente no puede crear productos",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{csrfToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/productos",
+        "body": {
+          "mode": "raw",
+          "raw": "{{productoBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"productoBody\", JSON.stringify({",
+              "    codigo: pm.variables.get(\"codigo\"),",
+              "    nombre: \"Producto ETF\",",
+              "    descripcion: \"Producto temporal de pruebas\",",
+              "    categoria: pm.variables.get(\"categoria\"),",
+              "    precio: 15000,",
+              "    stock: 20,",
+              "    imagen: null,",
+              "    disponible: true,",
+              "    personalizable: false,",
+              "    sinAzucar: false,",
+              "    sinGluten: false,",
+              "    vegano: false",
+              "  }));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "if (pm.response.code !== 403) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "24b - CSRF antes de logout cliente",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/auth/csrf"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "const token = pm.response.json().token;",
+              "    pm.test(\"Token CSRF recibido\", () => {",
+              "      pm.expect(token).to.be.a(\"string\").and.not.empty;",
+              "    });",
+              "    pm.variables.set(\"csrfToken\", token);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "25 - Logout cliente",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{csrfToken}}"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "http://127.0.0.1:18080/api/v1/auth/logout"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "if (pm.response.code !== 204) {",
+              "  pm.execution.setNextRequest(null);",
+              "} else {",
+              "",
+              "}"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

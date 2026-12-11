@@ -28,7 +28,7 @@ public class PedidosController {
     return service.listar(a.getName(), gestion(a));
   }
 
-  @Operation(summary="Detalle de pedido con control de propiedad", security={@SecurityRequirement(name="bearerAuth")})
+  @Operation(summary="Detalle de pedido con control de propiedad", description="El cliente consulta sus propios pedidos. Administradores y vendedores pueden consultar pedidos de gestión.", security={@SecurityRequirement(name="bearerAuth")})
   @ApiResponses({@ApiResponse(responseCode="200"), @ApiResponse(responseCode="401"), @ApiResponse(responseCode="403"), @ApiResponse(responseCode="404")})
   @GetMapping("/{id}")
   public Dtos.PedidoVista detalle(@PathVariable String id, Authentication a) {
@@ -43,7 +43,7 @@ public class PedidosController {
   public Dtos.PedidoVista crear(
       Authentication a,
       @Valid @RequestBody Dtos.PedidoEntrada d,
-      @RequestHeader(value = "Idempotency-Key", required = false) String key) {
+      @io.swagger.v3.oas.annotations.Parameter(required = true, description = "Clave única de 8 a 100 caracteres alfanuméricos, guiones o guiones bajos.") @RequestHeader(value = "Idempotency-Key", required = false) String key) {
     return service.crear(a.getName(), d, key, true);
   }
 

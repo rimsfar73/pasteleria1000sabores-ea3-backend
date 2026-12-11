@@ -66,7 +66,7 @@ public class OpenApiConfig {
       if (recurso.equals("/pedidos") && !lectura)
         op.setDescription("Solo cliente. Primero cotizar; enviar totalEsperado y una Idempotency-Key. "
             + "Si cambia el total calculado devuelve 409 sin descontar stock. "
-            + "Ante una respuesta perdida repetir los mismos datos y clave; no crear otra compra.");
+            + "Ante una respuesta perdida repetir los mismos datos y clave; no crear otra compra. El resultadoPago RECHAZADO devuelve 422 sin confirmar el pedido ni descontar stock. Pago simulado exclusivamente para fines academicos.");
     }));
   }
 
