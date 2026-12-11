@@ -18,4 +18,11 @@ class PagoSimuladoTest {
     assertEquals(400, e.status);
   }
   @Test void aprobadoNoFalla() { assertDoesNotThrow(() -> PagoSimulado.validar("APROBADO", true)); }
+
+@Test
+void resultadoEnBlancoSeAceptaPorDefectoEnDemo() {
+    assertDoesNotThrow(
+        () -> PagoSimulado.validar("   ", true)
+    );
+}
 }
