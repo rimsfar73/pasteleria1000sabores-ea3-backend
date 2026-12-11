@@ -6,6 +6,7 @@ import cl.milsabores.api.dtos.Dtos;
 import cl.milsabores.api.usuario.service.UsuariosService;
 
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.Operation;
 
 import java.util.Map;
 
@@ -36,11 +37,13 @@ public class AuthController {
         this.usuarios = usuarios;
     }
 
+    @Operation(summary="Obtener token CSRF", description="Obtiene el token requerido para solicitudes de escritura. Conservar la cookie y enviar X-XSRF-TOKEN.")
     @GetMapping("/csrf")
     public Map<String, String> csrf(CsrfToken token) {
         return Map.of("token", token.getToken());
     }
 
+    @Operation(summary="Registrar cliente", description="Crea una cuenta mediante registro público. No permite asignar privilegios administrativos.")
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     public Dtos.UsuarioVista registro(
@@ -51,6 +54,7 @@ public class AuthController {
         );
     }
 
+    @Operation(summary="Iniciar sesión", description="Valida credenciales, devuelve un access token JWT y establece una cookie refresh HttpOnly.")
     @PostMapping("/login")
     public ResponseEntity<?> login(
             @Valid @RequestBody Dtos.Login d,
@@ -64,6 +68,7 @@ public class AuthController {
         return respuesta(resultado);
     }
 
+    @Operation(summary="Renovar sesión", description="Valida la cookie refresh, rota la sesión y devuelve un nuevo access token.")
     @PostMapping("/refresh")
     public ResponseEntity<?> refresh(
             @CookieValue(name = "refresh", required = false)
@@ -72,6 +77,8 @@ public class AuthController {
         return respuesta(auth.renovar(cookie));
     }
 
+    @Operation(summary="Cerrar sesión", description="Revoca la sesión asociada a la cookie refresh y elimina dicha cookie.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode="204", description="Sesión cerrada")
     @PostMapping("/logout")
     public ResponseEntity<?> logout(
             @CookieValue(name = "refresh", required = false)
@@ -87,6 +94,7 @@ public class AuthController {
                 .build();
     }
 
+    @Operation(summary="Consultar sesión actual", description="Devuelve los datos del usuario autenticado mediante JWT.")
     @GetMapping("/me")
     public Dtos.UsuarioVista me(Authentication authentication) {
 
