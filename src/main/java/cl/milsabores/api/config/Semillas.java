@@ -10,7 +10,7 @@ import cl.milsabores.api.catalogo.repository.ProductoRepository;
 import cl.milsabores.api.usuario.entity.Usuario;
 import cl.milsabores.api.usuario.repository.UsuarioRepository;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;

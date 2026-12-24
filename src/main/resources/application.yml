@@ -10,6 +10,7 @@ spring:
     hibernate:
       ddl-auto: validate
   jackson:
+    use-jackson2-defaults: true
     deserialization:
       fail-on-unknown-properties: true
       accept-float-as-int: false
