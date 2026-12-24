@@ -16,4 +16,20 @@ class ConfiguracionProduccionTest {
   @Test void aceptaOpcionesSeguras() {
     assertDoesNotThrow(() -> new ConfiguracionProduccion("https://pasteleria.example", true, false));
   }
+
+  @Test
+  void swaggerDeshabilitadoEnProduccion() throws Exception {
+    var loader = new org.springframework.boot.env.YamlPropertySourceLoader();
+    var archivo = new org.springframework.core.io.ClassPathResource(
+        "application-prod.yml");
+
+    var propiedades = loader.load("prod", archivo).getFirst();
+
+    assertEquals("false", String.valueOf(
+        propiedades.getProperty("springdoc.api-docs.enabled")));
+
+    assertEquals("false", String.valueOf(
+        propiedades.getProperty("springdoc.swagger-ui.enabled")));
+  }
+
 }

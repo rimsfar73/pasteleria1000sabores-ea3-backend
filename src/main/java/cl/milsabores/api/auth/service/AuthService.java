@@ -20,10 +20,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 public class AuthService {
+
+  private static final String HASH_FICTICIO =
+      new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder()
+          .encode(UUID.randomUUID().toString());
+
   final UsuarioRepository usuarios;
   final SesionRefreshRepository sesiones;
   final PasswordEncoder passwords;
   final JwtEncoder encoder;
+  final LimitadorLogin limitador;
 
   @Value("${app.issuer}")
   String issuer;
@@ -38,21 +44,30 @@ public class AuthService {
   long days;
 
   public AuthService(
-      UsuarioRepository u, SesionRefreshRepository s, PasswordEncoder p, JwtEncoder e) {
+      UsuarioRepository u, SesionRefreshRepository s, PasswordEncoder p, JwtEncoder e, LimitadorLogin limitador) {
     usuarios = u;
     sesiones = s;
     passwords = p;
     encoder = e;
+    this.limitador = limitador;
   }
 
   public record Resultado(String accessToken, Dtos.UsuarioVista usuario, String refresh) {}
 
   public Resultado login(Dtos.Login d) {
+    String correo = d.correo().trim().toLowerCase(Locale.ROOT);
+    limitador.registrarIntento(correo);
+
     Usuario u =
-        usuarios.findByCorreo(d.correo().trim().toLowerCase()).filter(x -> x.activo).orElse(null);
-    if (u == null || !passwords.matches(d.clave(), u.claveHash))
+        usuarios.findByCorreo(correo).filter(x -> x.activo).orElse(null);
+    boolean claveValida = passwords.matches(
+        d.clave(), u == null ? HASH_FICTICIO : u.claveHash);
+
+    if (u == null || !claveValida)
       throw new ApiException(401, "Correo o contraseña incorrectos.");
-    return nueva(u);
+    Resultado resultado = nueva(u);
+    limitador.exito(correo);
+    return resultado;
   }
 
   public Resultado renovar(String refresh) {

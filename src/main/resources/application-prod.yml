@@ -5,3 +5,9 @@ app:
   cookie-secure: true
   origin: ${FRONTEND_ORIGIN}
   key-directory: ${JWT_KEY_DIRECTORY}
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

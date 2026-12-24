@@ -42,10 +42,36 @@ public class Seguridad {
     Files.createDirectories(dir);
     Path priv = dir.resolve("private.der"), pub = dir.resolve("public.der");
     KeyFactory factory = KeyFactory.getInstance("RSA");
-    if (Files.exists(priv) && Files.exists(pub))
-      return new KeyPair(
+    if (Files.exists(priv) && Files.exists(pub)) {
+      KeyPair pair = new KeyPair(
           factory.generatePublic(new X509EncodedKeySpec(Files.readAllBytes(pub))),
           factory.generatePrivate(new PKCS8EncodedKeySpec(Files.readAllBytes(priv))));
+
+      RSAPublicKey publica = (RSAPublicKey) pair.getPublic();
+      RSAPrivateKey privada = (RSAPrivateKey) pair.getPrivate();
+
+      if (publica.getModulus().bitLength() < 2048)
+        throw new IllegalStateException("Clave RSA insuficiente.");
+
+      if (!publica.getModulus().equals(privada.getModulus()))
+        throw new IllegalStateException("Par de claves RSA incompatible.");
+
+      Signature firma = Signature.getInstance("SHA256withRSA");
+      byte[] prueba = "validacion-rsa".getBytes(
+          java.nio.charset.StandardCharsets.UTF_8);
+
+      firma.initSign(privada);
+      firma.update(prueba);
+      byte[] firmada = firma.sign();
+
+      firma.initVerify(publica);
+      firma.update(prueba);
+
+      if (!firma.verify(firmada))
+        throw new IllegalStateException("Par de claves RSA invalido.");
+
+      return pair;
+    }
     if (Files.exists(priv) || Files.exists(pub))
       throw new IllegalStateException("Par de claves JWT incompleto.");
     KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
@@ -76,11 +102,33 @@ public class Seguridad {
     decoder.setJwtValidator(
         new DelegatingOAuth2TokenValidator<>(
             validators,
-            jwt ->
-                jwt.getAudience().contains(audience)
-                    ? OAuth2TokenValidatorResult.success()
-                    : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"))));
+            jwt -> validarClaims(jwt, audience)));
     return decoder;
+  }
+
+
+  private OAuth2TokenValidatorResult validarClaims(Jwt jwt, String audience) {
+    Object version = jwt.getClaims().get("ver");
+    Object sesion = jwt.getClaims().get("sid");
+
+    boolean versionValida =
+        (version instanceof Integer || version instanceof Long)
+            && ((Number) version).longValue() >= 0
+            && ((Number) version).longValue() <= Integer.MAX_VALUE;
+
+    boolean valido =
+        jwt.getAudience() != null
+            && jwt.getAudience().contains(audience)
+            && jwt.getSubject() != null
+            && !jwt.getSubject().isBlank()
+            && jwt.getExpiresAt() != null
+            && sesion instanceof String sid
+            && !sid.isBlank()
+            && versionValida;
+
+    return valido
+        ? OAuth2TokenValidatorResult.success()
+        : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"));
   }
 
   @Bean
@@ -166,7 +214,7 @@ public class Seguridad {
                                               .isPresent();
                                   if (!vigente
                                       || u.tokenVersion
-                                          != ((Number) token.getClaim("ver")).intValue())
+                                          != ((Number) token.getClaim("ver")).longValue())
                                     throw new org.springframework.security.oauth2.core
                                         .OAuth2AuthenticationException("invalid_token");
                                   return new JwtAuthenticationToken(

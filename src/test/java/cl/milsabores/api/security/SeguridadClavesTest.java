@@ -148,4 +148,40 @@ class SeguridadClavesTest {
 
         assertFalse(verificador.verify(resultado));
     }
+
+    @Test
+    void rechazaClavesRsaIncompatibles() throws Exception {
+        var generador = java.security.KeyPairGenerator.getInstance("RSA");
+        generador.initialize(2048);
+
+        var primera = generador.generateKeyPair();
+        var segunda = generador.generateKeyPair();
+
+        Files.write(directorio.resolve("private.der"),
+                primera.getPrivate().getEncoded());
+
+        Files.write(directorio.resolve("public.der"),
+                segunda.getPublic().getEncoded());
+
+        assertThrows(IllegalStateException.class,
+                () -> seguridad.claves(directorio.toString()));
+    }
+
+    @Test
+    void rechazaClaveRsaInsuficiente() throws Exception {
+        var generador = java.security.KeyPairGenerator.getInstance("RSA");
+        generador.initialize(1024);
+
+        var par = generador.generateKeyPair();
+
+        Files.write(directorio.resolve("private.der"),
+                par.getPrivate().getEncoded());
+
+        Files.write(directorio.resolve("public.der"),
+                par.getPublic().getEncoded());
+
+        assertThrows(IllegalStateException.class,
+                () -> seguridad.claves(directorio.toString()));
+    }
+
 }
