@@ -721,4 +721,216 @@ class IntegracionTest {
     }
 
 
+
+  @Test
+  void clientesDistintosNoSobrevenden() throws Exception {
+    String codigo = "CD" + System.nanoTime();
+    crear(codigo, 1);
+
+    var clienteA = datosUsuario("cliente");
+    registrar(clienteA);
+    String tokenA = json.readTree(
+        loginNuevo(clienteA).getContentAsString()
+    ).path("accessToken").asText();
+
+    var clienteB = datosUsuario("cliente");
+    registrar(clienteB);
+    String tokenB = json.readTree(
+        loginNuevo(clienteB).getContentAsString()
+    ).path("accessToken").asText();
+
+    var solicitud = (com.fasterxml.jackson.databind.node.ObjectNode)
+        json.readTree(orden(codigo, 1, ""));
+
+    solicitud.put("totalEsperado", 10000);
+    String cuerpo = json.writeValueAsString(solicitud);
+
+    var inicio = new java.util.concurrent.CountDownLatch(1);
+
+    try (var executor =
+        java.util.concurrent.Executors.newFixedThreadPool(2)) {
+
+      var a = executor.submit(() -> {
+        inicio.await();
+        return confirmar(tokenA, cuerpo, UUID.randomUUID().toString())
+            .andReturn().getResponse().getStatus();
+      });
+
+      var b = executor.submit(() -> {
+        inicio.await();
+        return confirmar(tokenB, cuerpo, UUID.randomUUID().toString())
+            .andReturn().getResponse().getStatus();
+      });
+
+      inicio.countDown();
+
+      var resultados = new ArrayList<>(List.of(
+          a.get(30, java.util.concurrent.TimeUnit.SECONDS),
+          b.get(30, java.util.concurrent.TimeUnit.SECONDS)
+      ));
+
+      Collections.sort(resultados);
+
+      assertEquals(List.of(201, 409), resultados);
+      assertEquals(0, productos.findById(codigo).orElseThrow().stock);
+    }
+  }
+
+  @Test
+  void idempotenciaConcurrenteNoDuplicaPedido() throws Exception {
+    String codigo = "IC" + System.nanoTime();
+    crear(codigo, 5);
+
+    String t = token("cliente@gmail.com");
+    String clave = UUID.randomUUID().toString();
+
+    var solicitud = (com.fasterxml.jackson.databind.node.ObjectNode)
+        json.readTree(orden(codigo, 1, ""));
+
+    solicitud.put("totalEsperado", 10000);
+    String cuerpo = json.writeValueAsString(solicitud);
+
+    var inicio = new java.util.concurrent.CountDownLatch(1);
+
+    try (var executor =
+        java.util.concurrent.Executors.newFixedThreadPool(2)) {
+
+      java.util.concurrent.Callable<String> accion = () -> {
+        inicio.await();
+
+        var respuesta = confirmar(t, cuerpo, clave)
+            .andExpect(status().isCreated())
+            .andReturn().getResponse();
+
+        return json.readTree(respuesta.getContentAsString())
+            .path("id").asText();
+      };
+
+      var a = executor.submit(accion);
+      var b = executor.submit(accion);
+
+      inicio.countDown();
+
+      String idA = a.get(30, java.util.concurrent.TimeUnit.SECONDS);
+      String idB = b.get(30, java.util.concurrent.TimeUnit.SECONDS);
+
+      assertFalse(idA.isBlank());
+      assertEquals(idA, idB);
+      assertEquals(4, productos.findById(codigo).orElseThrow().stock);
+
+      String usuarioId = usuarios.findByCorreo("cliente@gmail.com")
+          .orElseThrow().id;
+
+      assertEquals(idA, pedidos
+          .findByUsuarioIdAndIdempotencia(usuarioId, clave)
+          .orElseThrow().id);
+    }
+  }
+
+  @Test
+  void rollbackRestauraInventarioAnteTotalIncorrecto() throws Exception {
+    String codigo = "RB" + System.nanoTime();
+    crear(codigo, 5);
+
+    String t = token("cliente@gmail.com");
+    String clave = UUID.randomUUID().toString();
+
+    var solicitud = (com.fasterxml.jackson.databind.node.ObjectNode)
+        json.readTree(orden(codigo, 2, ""));
+
+    solicitud.put("totalEsperado", 1);
+
+    confirmar(t, json.writeValueAsString(solicitud), clave)
+        .andExpect(status().isConflict());
+
+    assertEquals(5, productos.findById(codigo).orElseThrow().stock);
+
+    String usuarioId = usuarios.findByCorreo("cliente@gmail.com")
+        .orElseThrow().id;
+
+    assertTrue(pedidos
+        .findByUsuarioIdAndIdempotencia(usuarioId, clave)
+        .isEmpty());
+  }
+
+
+  @Test
+  void refreshConcurrenteSoloPermiteUnaRenovacion() throws Exception {
+    var datos = datosUsuario("cliente");
+    registrar(datos);
+
+    var login = loginNuevo(datos);
+    var cookie = login.getCookie("refresh");
+    assertNotNull(cookie);
+
+    var inicio = new java.util.concurrent.CountDownLatch(1);
+    var preparados = new java.util.concurrent.CountDownLatch(2);
+    var executor = java.util.concurrent.Executors.newFixedThreadPool(2);
+    var segundos = java.util.concurrent.TimeUnit.SECONDS;
+
+    try {
+      java.util.concurrent.Callable<Integer> accion = () -> {
+        preparados.countDown();
+        if (!inicio.await(10, segundos))
+          throw new IllegalStateException("Timeout de inicio");
+
+        return mvc.perform(
+            post("/api/v1/auth/refresh")
+                .with(csrf())
+                .cookie(cookie))
+            .andReturn()
+            .getResponse()
+            .getStatus();
+      };
+
+      var a = executor.submit(accion);
+      var b = executor.submit(accion);
+
+      assertTrue(preparados.await(10, segundos));
+      inicio.countDown();
+
+      var resultados = new ArrayList<>(
+          List.of(a.get(30, segundos), b.get(30, segundos)));
+
+      Collections.sort(resultados);
+      assertEquals(List.of(200, 401), resultados);
+
+      mvc.perform(
+          post("/api/v1/auth/refresh")
+              .with(csrf())
+              .cookie(cookie))
+          .andExpect(status().isUnauthorized());
+
+    } finally {
+      inicio.countDown();
+      executor.shutdownNow();
+    }
+  }
+
+
+  @Test
+  void rollbackRevierteEscrituraConfirmadaPorFlush() throws Exception {
+    String codigo = "RB" + System.nanoTime();
+    crear(codigo, 10);
+
+    assertEquals(10, productos.findById(codigo).orElseThrow().stock);
+
+    var error = assertThrows(IllegalStateException.class, () ->
+        tx.executeWithoutResult(status -> {
+          var producto = productos.bloquear(codigo).orElseThrow();
+
+          producto.stock = 3;
+          productos.saveAndFlush(producto);
+
+          assertEquals(3, productos.findById(codigo).orElseThrow().stock);
+
+          throw new IllegalStateException("Fallo controlado para rollback");
+        }));
+
+    assertEquals("Fallo controlado para rollback", error.getMessage());
+
+    assertEquals(10, productos.findById(codigo).orElseThrow().stock,
+        "PostgreSQL debe revertir la escritura después del rollback");
+  }
+
 }
