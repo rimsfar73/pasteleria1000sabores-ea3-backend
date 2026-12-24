@@ -933,4 +933,27 @@ class IntegracionTest {
         "PostgreSQL debe revertir la escritura después del rollback");
   }
 
+
+  @Test
+  void loginDevuelve429AlSuperarLimite() throws Exception {
+    String correo = "limite-" + UUID.randomUUID() + "@gmail.com";
+
+    String datos = json.writeValueAsString(
+        Map.of("correo", correo, "clave", "PruebaSegura123"));
+
+    for (int i = 0; i < 5; i++) {
+      mvc.perform(post("/api/v1/auth/login")
+          .with(csrf())
+          .contentType("application/json")
+          .content(datos))
+          .andExpect(status().isUnauthorized());
+    }
+
+    mvc.perform(post("/api/v1/auth/login")
+        .with(csrf())
+        .contentType("application/json")
+        .content(datos))
+        .andExpect(status().isTooManyRequests());
+  }
+
 }

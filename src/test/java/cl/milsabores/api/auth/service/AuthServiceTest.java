@@ -55,7 +55,7 @@ class AuthServiceTest {
     @BeforeEach
     void preparar() {
         servicio = new AuthService(
-                usuarios, sesiones, passwords, encoder);
+                usuarios, sesiones, passwords, encoder, new LimitadorLogin(5, 60));
 
         servicio.issuer = ISSUER;
         servicio.audience = AUDIENCE;
@@ -145,7 +145,7 @@ class AuthServiceTest {
 
         verificarErrorLogin();
 
-        verifyNoInteractions(passwords);
+        verify(passwords).matches(eq(CLAVE), anyString());
     }
 
     @Test
@@ -158,7 +158,7 @@ class AuthServiceTest {
 
         verificarErrorLogin();
 
-        verifyNoInteractions(passwords);
+        verify(passwords).matches(eq(CLAVE), anyString());
     }
 
     @Test
@@ -376,4 +376,37 @@ class AuthServiceTest {
         verify(sesiones).bloquear(AuthService.hash(REFRESH));
         verifyNoInteractions(encoder);
     }
+
+    @Test
+    void hashFicticioNuncaAutorizaUsuarioInexistente() {
+        when(usuarios.findByCorreo(CORREO))
+                .thenReturn(Optional.empty());
+
+        when(passwords.matches(eq(CLAVE), anyString()))
+                .thenReturn(true);
+
+        verificarErrorLogin();
+        verify(passwords).matches(eq(CLAVE), anyString());
+    }
+
+
+    @Test
+    void bloqueaLoginTrasCincoIntentos() {
+        when(usuarios.findByCorreo(CORREO))
+                .thenReturn(Optional.empty());
+
+        for (int i = 0; i < 5; i++) {
+            verificarErrorLogin();
+        }
+
+        var error = assertThrows(ApiException.class,
+            () -> servicio.login(new Dtos.Login(CORREO, CLAVE)));
+
+        assertEquals(429, error.status);
+
+        verify(usuarios, times(5)).findByCorreo(CORREO);
+        verify(passwords, times(5)).matches(eq(CLAVE), anyString());
+        verifyNoInteractions(sesiones, encoder);
+    }
+
 }

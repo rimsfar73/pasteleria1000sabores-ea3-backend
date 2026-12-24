@@ -273,24 +273,14 @@ class SeguridadHttpTest {
 
     // VALIDACION DE SESIONES
 
+
     @Test
-    void rechazaJwtSinIdentificadorDeSesion()
-            throws Exception {
+    void rechazaJwtSinIdentificadorDeSesion() throws Exception {
+        verificarNoAutorizado(token(
+                ISSUER, AUDIENCE, null, VERSION, "admin",
+                Instant.now().plusSeconds(600)));
 
-        usuarioValido("admin");
-
-        String jwt = token(
-                ISSUER,
-                AUDIENCE,
-                null,
-                VERSION,
-                "admin",
-                Instant.now().plusSeconds(600));
-
-        verificarNoAutorizado(jwt);
-
-        verify(usuarios).findById(USUARIO);
-        verifyNoInteractions(sesiones);
+        verifyNoInteractions(usuarios, sesiones);
     }
 
     @Test
@@ -433,5 +423,81 @@ void generaCookieCsrfConAtributosDeSeguridad()
 
     verifyNoInteractions(usuarios, sesiones);
 }
+
+
+    private JwtClaimsSet.Builder claimsPrueba() {
+        return JwtClaimsSet.builder()
+                .issuer(ISSUER)
+                .audience(List.of(AUDIENCE))
+                .subject(USUARIO)
+                .issuedAt(Instant.now())
+                .expiresAt(Instant.now().plusSeconds(600))
+                .claim("sid", SID)
+                .claim("ver", VERSION)
+                .claim("rol", "admin");
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(
+            strings = {"aud", "sub", "exp", "ver"})
+    void rechazaJwtConClaimObligatorioAusente(String claim) throws Exception {
+        var claims = claimsPrueba()
+                .claims(m -> m.remove(claim))
+                .build();
+
+        String jwt = encoder.encode(
+                JwtEncoderParameters.from(claims)).getTokenValue();
+
+        verificarNoAutorizado(jwt);
+        verifyNoInteractions(usuarios, sesiones);
+    }
+
+    @Test
+    void rechazaJwtConVersionInvalida() throws Exception {
+        for (Object version : List.of("3", -1, 3.5, 4294967299L)) {
+            var claims = claimsPrueba()
+                    .claim("ver", version)
+                    .build();
+
+            String jwt = encoder.encode(
+                    JwtEncoderParameters.from(claims)).getTokenValue();
+
+            verificarNoAutorizado(jwt);
+        }
+        verifyNoInteractions(usuarios, sesiones);
+    }
+
+
+    @Test
+    void aplicaCabecerasDeSeguridadHttps() throws Exception {
+        mvc.perform(get("/api/v1/auth/csrf").secure(true))
+            .andExpect(status().isOk())
+            .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+            .andExpect(header().string("X-Frame-Options", "DENY"))
+            .andExpect(header().string("Cache-Control", containsString("no-store")))
+            .andExpect(header().string(
+                "Strict-Transport-Security", containsString("max-age=")));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"sub", "sid"})
+    void rechazaJwtConIdentificadorVacio(String claim) throws Exception {
+        var claims = claimsPrueba().claim(claim, " ").build();
+
+        verificarNoAutorizado(encoder.encode(
+            JwtEncoderParameters.from(claims)).getTokenValue());
+
+        verifyNoInteractions(usuarios, sesiones);
+    }
+
+    @Test
+    void rechazaJwtConSidNumerico() throws Exception {
+        var claims = claimsPrueba().claim("sid", 123).build();
+
+        verificarNoAutorizado(encoder.encode(
+            JwtEncoderParameters.from(claims)).getTokenValue());
+
+        verifyNoInteractions(usuarios, sesiones);
+    }
 
 }
