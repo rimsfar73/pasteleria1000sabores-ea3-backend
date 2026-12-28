@@ -10,11 +10,11 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import com.fasterxml.jackson.databind.*;
+import tools.jackson.databind.*;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.*;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -89,7 +89,7 @@ class IntegracionTest {
   final Map<String, String> totalesAceptados = new java.util.concurrent.ConcurrentHashMap<>();
 
   ResultActions comprar(String token, String data, String key) throws Exception {
-    var solicitud = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(data);
+    var solicitud = (tools.jackson.databind.node.ObjectNode) json.readTree(data);
     if (!solicitud.has("totalEsperado")) {
       if (!totalesAceptados.containsKey(key)) {
         var cotizacion = mvc.perform(post("/api/v1/pedidos/cotizar").with(csrf())
@@ -233,7 +233,7 @@ class IntegracionTest {
         .header("Authorization", "Bearer " + tokenCliente)
         .contentType("application/json").content(orden(codigo, 1, "")))
         .andExpect(status().isOk()).andReturn().getResponse();
-    var solicitud = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(orden(codigo, 1, ""));
+    var solicitud = (tools.jackson.databind.node.ObjectNode) json.readTree(orden(codigo, 1, ""));
     solicitud.put("totalEsperado", new java.math.BigDecimal(json.readTree(cotizacion.getContentAsString()).path("total").asText()));
     solicitud.put("resultadoPago", "RECHAZADO");
     confirmar(tokenCliente, json.writeValueAsString(solicitud), clave)
@@ -657,7 +657,7 @@ class IntegracionTest {
   void precioCambiaDespuesDeCotizarYReintentoConservaCompra() throws Exception {
     String c = "CAMBIO" + System.nanoTime(); crear(c, 3);
     String t = token("cliente@gmail.com"), data = orden(c, 1, "");
-    var body = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(data);
+    var body = (tools.jackson.databind.node.ObjectNode) json.readTree(data);
     body.put("totalEsperado", 10000);
     tx.executeWithoutResult(x -> { var p=productos.findById(c).orElseThrow(); p.precio=new java.math.BigDecimal("12000"); productos.save(p); });
     confirmar(t, json.writeValueAsString(body), UUID.randomUUID().toString()).andExpect(status().isConflict());
@@ -739,7 +739,7 @@ class IntegracionTest {
         loginNuevo(clienteB).getContentAsString()
     ).path("accessToken").asText();
 
-    var solicitud = (com.fasterxml.jackson.databind.node.ObjectNode)
+    var solicitud = (tools.jackson.databind.node.ObjectNode)
         json.readTree(orden(codigo, 1, ""));
 
     solicitud.put("totalEsperado", 10000);
@@ -784,7 +784,7 @@ class IntegracionTest {
     String t = token("cliente@gmail.com");
     String clave = UUID.randomUUID().toString();
 
-    var solicitud = (com.fasterxml.jackson.databind.node.ObjectNode)
+    var solicitud = (tools.jackson.databind.node.ObjectNode)
         json.readTree(orden(codigo, 1, ""));
 
     solicitud.put("totalEsperado", 10000);
@@ -835,7 +835,7 @@ class IntegracionTest {
     String t = token("cliente@gmail.com");
     String clave = UUID.randomUUID().toString();
 
-    var solicitud = (com.fasterxml.jackson.databind.node.ObjectNode)
+    var solicitud = (tools.jackson.databind.node.ObjectNode)
         json.readTree(orden(codigo, 2, ""));
 
     solicitud.put("totalEsperado", 1);
