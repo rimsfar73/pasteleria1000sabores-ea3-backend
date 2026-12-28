@@ -1,0 +1,56 @@
+name: pasteleria
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: pasteleria
+      POSTGRES_USER: pasteleria_app
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pasteleria_app -d pasteleria"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/pasteleria
+      DB_USER: pasteleria_app
+      DB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD}
+      FRONTEND_ORIGIN: http://localhost:8088
+      JWT_KEY_DIRECTORY: /app/.keys
+      COOKIE_SECURE: "false"
+      SEED_DEMO: "true"
+      BOOTSTRAP_ADMIN: "false"
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Define ADMIN_PASSWORD}
+      ACCESS_MINUTES: "30"
+      PORT: "8080"
+    volumes:
+      - rsa_keys:/app/.keys
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: "../pasteleria1000saboresEA3 -frontend"
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: /api/v1
+    ports:
+      - "127.0.0.1:8088:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  rsa_keys:
